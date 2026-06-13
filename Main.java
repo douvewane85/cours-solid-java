@@ -13,6 +13,26 @@ class Utilisateur {
     public String getEmail() { return email; }
 }
 
+abstract class PortefeuilleAbstrait {
+    protected float solde = 0;
+    public float getSolde() { return solde; }
+    public void ajouter(float montant) { this.solde += montant; }
+}
+
+class PortefeuilleFiat extends PortefeuilleAbstrait {
+    public void retirerAuxDistributeurs(float montant) throws Exception {
+        if (montant > this.solde) throw new Exception("Solde insuffisant");
+        this.solde -= montant;
+    }
+}
+
+class PortefeuilleCrypto extends PortefeuilleAbstrait {
+    public void transfererSurBlockchain(String adresse, float montant) throws Exception {
+        if (montant > this.solde) throw new Exception("Solde insuffisant");
+        this.solde -= montant;
+    }
+}
+
 interface IMethodePaiement {
     float calculerFrais(float montant);
 }
@@ -27,16 +47,6 @@ class PaiementVirement implements IMethodePaiement {
 
 class PaiementCrypto implements IMethodePaiement {
     public float calculerFrais(float montant) { return montant * 0.02f; }
-}
-
-class Portefeuille {
-    private float solde = 0;
-    public float getSolde() { return solde; }
-    public void ajouter(float montant) { this.solde += montant; }
-    public void retirer(float montant) throws Exception {
-        if (montant > this.solde) throw new Exception("Solde insuffisant");
-        this.solde -= montant;
-    }
 }
 
 class HistoriqueRepository {
@@ -59,7 +69,7 @@ class GestionnaireTransaction {
         this.repo = repo;
     }
 
-    public void effectuerDepot(Portefeuille portefeuille, float montant, Utilisateur user, IMethodePaiement methode) {
+    public void effectuerDepot(PortefeuilleAbstrait portefeuille, float montant, Utilisateur user, IMethodePaiement methode) {
         float frais = methode.calculerFrais(montant); 
         portefeuille.ajouter(montant - frais);
         this.repo.sauvegarder(user, montant);
@@ -70,7 +80,8 @@ class GestionnaireTransaction {
 public class Main {
     public static void main(String[] args) {
         Utilisateur user = new Utilisateur("Alice", "alice@email.com", "0600000000");
-        Portefeuille portefeuille = new Portefeuille();
+        PortefeuilleFiat walletFiat = new PortefeuilleFiat();
+        PortefeuilleCrypto walletCrypto = new PortefeuilleCrypto();
         HistoriqueRepository repo = new HistoriqueRepository();
         ServiceNotification notifService = new ServiceNotification();
         GestionnaireTransaction gestionnaire = new GestionnaireTransaction(notifService, repo);
@@ -79,10 +90,9 @@ public class Main {
         boolean running = true;
         
         while(running) {
-            System.out.println("\n=== MENU WALLET (OCP) ===");
-            System.out.println("Solde: " + portefeuille.getSolde() + " €");
-            System.out.println("1. Déposer via Carte");
-            System.out.println("2. Déposer via Virement");
+            System.out.println("\n=== MENU WALLET (LSP) ===");
+            System.out.println("1. Déposer sur Wallet Fiat (Carte)");
+            System.out.println("2. Déposer sur Wallet Crypto (Crypto)");
             System.out.println("3. Quitter");
             System.out.print("Choix : ");
             
@@ -93,12 +103,19 @@ public class Main {
                 break;
             }
             
-            System.out.print("Montant : ");
-            float montant = scanner.nextFloat();
-            
-            IMethodePaiement methode = (choix == 1) ? new PaiementCarte() : new PaiementVirement();
-            gestionnaire.effectuerDepot(portefeuille, montant, user, methode);
-            System.out.println("=> Dépôt réussi !");
+            try {
+                if (choix == 1) {
+                    gestionnaire.effectuerDepot(walletFiat, 100f, user, new PaiementCarte());
+                    walletFiat.retirerAuxDistributeurs(50f);
+                    System.out.println("=> Opérations Fiat réussies. Solde: " + walletFiat.getSolde() + " €");
+                } else if (choix == 2) {
+                    gestionnaire.effectuerDepot(walletCrypto, 100f, user, new PaiementCrypto());
+                    walletCrypto.transfererSurBlockchain("0xABC123...", 30f);
+                    System.out.println("=> Opérations Crypto réussies. Solde: " + walletCrypto.getSolde() + " BTC");
+                }
+            } catch (Exception e) {
+                System.out.println("Erreur: " + e.getMessage());
+            }
         }
         scanner.close();
     }
