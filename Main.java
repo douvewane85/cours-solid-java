@@ -13,20 +13,31 @@ class Utilisateur {
     public String getEmail() { return email; }
 }
 
-abstract class PortefeuilleAbstrait {
-    protected float solde = 0;
-    public float getSolde() { return solde; }
-    public void ajouter(float montant) { this.solde += montant; }
+interface IPortefeuille {
+    float getSolde();
+    void ajouter(float montant);
 }
 
-class PortefeuilleFiat extends PortefeuilleAbstrait {
+interface IWeb3Compatible {
+    void transfererSurBlockchain(String adresse, float montant) throws Exception;
+}
+
+class PortefeuilleFiat implements IPortefeuille {
+    private float solde = 0;
+    public float getSolde() { return solde; }
+    public void ajouter(float montant) { this.solde += montant; }
+    
     public void retirerAuxDistributeurs(float montant) throws Exception {
         if (montant > this.solde) throw new Exception("Solde insuffisant");
         this.solde -= montant;
     }
 }
 
-class PortefeuilleCrypto extends PortefeuilleAbstrait {
+class PortefeuilleCrypto implements IPortefeuille, IWeb3Compatible {
+    private float solde = 0;
+    public float getSolde() { return solde; }
+    public void ajouter(float montant) { this.solde += montant; }
+    
     public void transfererSurBlockchain(String adresse, float montant) throws Exception {
         if (montant > this.solde) throw new Exception("Solde insuffisant");
         this.solde -= montant;
@@ -69,7 +80,7 @@ class GestionnaireTransaction {
         this.repo = repo;
     }
 
-    public void effectuerDepot(PortefeuilleAbstrait portefeuille, float montant, Utilisateur user, IMethodePaiement methode) {
+    public void effectuerDepot(IPortefeuille portefeuille, float montant, Utilisateur user, IMethodePaiement methode) {
         float frais = methode.calculerFrais(montant); 
         portefeuille.ajouter(montant - frais);
         this.repo.sauvegarder(user, montant);
@@ -90,7 +101,7 @@ public class Main {
         boolean running = true;
         
         while(running) {
-            System.out.println("\n=== MENU WALLET (LSP) ===");
+            System.out.println("\n=== MENU WALLET (ISP) ===");
             System.out.println("1. Déposer sur Wallet Fiat (Carte)");
             System.out.println("2. Déposer sur Wallet Crypto (Crypto)");
             System.out.println("3. Quitter");
