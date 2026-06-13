@@ -13,6 +13,22 @@ class Utilisateur {
     public String getEmail() { return email; }
 }
 
+interface IMethodePaiement {
+    float calculerFrais(float montant);
+}
+
+class PaiementCarte implements IMethodePaiement {
+    public float calculerFrais(float montant) { return montant * 0.015f; }
+}
+
+class PaiementVirement implements IMethodePaiement {
+    public float calculerFrais(float montant) { return 0f; }
+}
+
+class PaiementCrypto implements IMethodePaiement {
+    public float calculerFrais(float montant) { return montant * 0.02f; }
+}
+
 class Portefeuille {
     private float solde = 0;
     public float getSolde() { return solde; }
@@ -43,17 +59,11 @@ class GestionnaireTransaction {
         this.repo = repo;
     }
 
-    public void effectuerDepot(Portefeuille portefeuille, float montant, Utilisateur user, String methode) {
-        float frais = calculerFrais(montant, methode);
+    public void effectuerDepot(Portefeuille portefeuille, float montant, Utilisateur user, IMethodePaiement methode) {
+        float frais = methode.calculerFrais(montant); 
         portefeuille.ajouter(montant - frais);
         this.repo.sauvegarder(user, montant);
         this.notifService.envoyerSms(user, "Dépôt validé");
-    }
-
-    private float calculerFrais(float montant, String methode) {
-        if (methode.equals("CARTE")) return montant * 0.015f;
-        if (methode.equals("CRYPTO")) return montant * 0.02f;
-        return 0f;
     }
 }
 
@@ -69,25 +79,26 @@ public class Main {
         boolean running = true;
         
         while(running) {
-            System.out.println("\n=== MENU WALLET (SRP) ===");
+            System.out.println("\n=== MENU WALLET (OCP) ===");
             System.out.println("Solde: " + portefeuille.getSolde() + " €");
-            System.out.println("1. Déposer");
-            System.out.println("2. Quitter");
+            System.out.println("1. Déposer via Carte");
+            System.out.println("2. Déposer via Virement");
+            System.out.println("3. Quitter");
             System.out.print("Choix : ");
             
             int choix = scanner.nextInt();
-            if (choix == 2) {
+            if (choix == 3) {
                 running = false;
                 System.out.println("Au revoir !");
                 break;
             }
             
-            if (choix == 1) {
-                System.out.print("Montant du dépôt : ");
-                float montant = scanner.nextFloat();
-                gestionnaire.effectuerDepot(portefeuille, montant, user, "CARTE");
-                System.out.println("=> Dépôt réussi !");
-            }
+            System.out.print("Montant : ");
+            float montant = scanner.nextFloat();
+            
+            IMethodePaiement methode = (choix == 1) ? new PaiementCarte() : new PaiementVirement();
+            gestionnaire.effectuerDepot(portefeuille, montant, user, methode);
+            System.out.println("=> Dépôt réussi !");
         }
         scanner.close();
     }
