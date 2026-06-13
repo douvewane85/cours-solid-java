@@ -11,6 +11,7 @@ class Utilisateur {
         this.nom = nom; this.email = email; this.telephone = telephone;
     }
     public String getEmail() { return email; }
+    public String getTelephone() { return telephone; }
 }
 
 interface IPortefeuille {
@@ -60,6 +61,22 @@ class PaiementCrypto implements IMethodePaiement {
     public float calculerFrais(float montant) { return montant * 0.02f; }
 }
 
+interface INotifier {
+    void envoyer(Utilisateur user, String message);
+}
+
+class EmailNotifier implements INotifier {
+    public void envoyer(Utilisateur user, String message) {
+        // Envoi réel d'email
+    }
+}
+
+class SmsNotifier implements INotifier {
+    public void envoyer(Utilisateur user, String message) {
+        // Envoi réel de SMS
+    }
+}
+
 class HistoriqueRepository {
     private List<String> transactions = new ArrayList<>();
     public void sauvegarder(Utilisateur user, float montant) {
@@ -68,7 +85,13 @@ class HistoriqueRepository {
 }
 
 class ServiceNotification {
-    public void envoyerSms(Utilisateur user, String msg) { /* Envoi SMS */ }
+    private INotifier notifier;
+    public ServiceNotification(INotifier notifier) {
+        this.notifier = notifier;
+    }
+    public void notifierUtilisateur(Utilisateur user, String msg) {
+        this.notifier.envoyer(user, msg);
+    }
 }
 
 class GestionnaireTransaction {
@@ -84,7 +107,7 @@ class GestionnaireTransaction {
         float frais = methode.calculerFrais(montant); 
         portefeuille.ajouter(montant - frais);
         this.repo.sauvegarder(user, montant);
-        this.notifService.envoyerSms(user, "Dépôt validé");
+        this.notifService.notifierUtilisateur(user, "Dépôt validé !");
     }
 }
 
@@ -94,16 +117,18 @@ public class Main {
         PortefeuilleFiat walletFiat = new PortefeuilleFiat();
         PortefeuilleCrypto walletCrypto = new PortefeuilleCrypto();
         HistoriqueRepository repo = new HistoriqueRepository();
-        ServiceNotification notifService = new ServiceNotification();
+        
+        INotifier emailNotifier = new EmailNotifier();
+        ServiceNotification notifService = new ServiceNotification(emailNotifier);
         GestionnaireTransaction gestionnaire = new GestionnaireTransaction(notifService, repo);
 
         Scanner scanner = new Scanner(System.in);
         boolean running = true;
         
         while(running) {
-            System.out.println("\n=== MENU WALLET (ISP) ===");
-            System.out.println("1. Déposer sur Wallet Fiat (Carte)");
-            System.out.println("2. Déposer sur Wallet Crypto (Crypto)");
+            System.out.println("\n=== MENU WALLET (DIP - ARCHITECTURE FINALE) ===");
+            System.out.println("1. Dépôt Virement sur Wallet Fiat (0% frais)");
+            System.out.println("2. Dépôt Crypto sur Wallet Crypto (2% frais)");
             System.out.println("3. Quitter");
             System.out.print("Choix : ");
             
@@ -114,15 +139,16 @@ public class Main {
                 break;
             }
             
+            System.out.print("Montant : ");
+            float montant = scanner.nextFloat();
+            
             try {
                 if (choix == 1) {
-                    gestionnaire.effectuerDepot(walletFiat, 100f, user, new PaiementCarte());
-                    walletFiat.retirerAuxDistributeurs(50f);
-                    System.out.println("=> Opérations Fiat réussies. Solde: " + walletFiat.getSolde() + " €");
+                    gestionnaire.effectuerDepot(walletFiat, montant, user, new PaiementVirement());
+                    System.out.println("=> Opération Fiat réussie. Solde: " + walletFiat.getSolde() + " €");
                 } else if (choix == 2) {
-                    gestionnaire.effectuerDepot(walletCrypto, 100f, user, new PaiementCrypto());
-                    walletCrypto.transfererSurBlockchain("0xABC123...", 30f);
-                    System.out.println("=> Opérations Crypto réussies. Solde: " + walletCrypto.getSolde() + " BTC");
+                    gestionnaire.effectuerDepot(walletCrypto, montant, user, new PaiementCrypto());
+                    System.out.println("=> Opération Crypto réussie. Solde: " + walletCrypto.getSolde() + " BTC");
                 }
             } catch (Exception e) {
                 System.out.println("Erreur: " + e.getMessage());
